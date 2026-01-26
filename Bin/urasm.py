@@ -211,8 +211,10 @@ class functree():
 			#if > wrong
 		elif(thisline[0]=='<' and thisline[theline.strlen-1]=='>'):
 			linetype=self.initI
-		elif(thisline[0]=='#'):
+		elif(thisline[0]=='#' self.findSign(thisline,'<')!=-1):
 			linetype=self.copyI
+		elif(thisline[0]=='#' self.findSign(thisline,'<')==-1):
+			linetype=self.copyF
 		elif(thisline[0]=='~' or thisline[0:5]=='goto '):
 			linetype=self.jmpI
 		elif(self.findSign(thisline,'<')!=-1 and thisline[theline.strlen-1]=='>'):
@@ -346,11 +348,24 @@ class functree():
 	
 	def copyI(self,theline):
 		thisline=theline.line.lstrip('#')
-		if(thisline.find('>')==-1):
+		if(thisline.find('<')==-1):
 			thisline=thisline+'<>'
 		subVar=self.refT(thisline)
 		self.extendContent(subVar.realContent)
 		pass
+		
+	def copyF(self,theline):
+		thisline=theline.line.lstrip('#')
+		fullname=''
+		import os;
+		if(os.path.dirname(thisline)==''):
+			import basesign
+			fullname=basesign.curpath+'/'+thisline
+			if(os.path.exists(fullname)==False):
+				fullname=basesign.libpath+'/'+thisline
+		if(os.path.exists(fullname)==False):
+			print(fullname+" dosen't exists !")
+		
 		
 	def jmpI(self,theline):
 		thisline=theline.line.lstrip('~')
@@ -709,7 +724,7 @@ def saveVarToASM(thevar,fullname):
 		print('compile unsuccessful or file is empty');
 	pass
 
-def prescan(filename):
+def loadfileToVar(filename):
 	linelist=organize(readfile(filename))
 	#testlinelist(linelist)
 	
@@ -718,6 +733,8 @@ def prescan(filename):
 	dirname=os.path.dirname(filename)
 	if(dirname!=''):
 		os.chdir(dirname)
+		import basesign
+		basesign.curpath=dirname
 	name_ext=os.path.basename(filename)
 	filebasename=os.path.splitext(name_ext)[0]
 
@@ -731,6 +748,10 @@ def prescan(filename):
 		rootVar.addvarT(sign,sign)
 	
 	rootVar.executeContent(linelist)
+	return rootVar
+	
+def prescan(filename):
+	rootVar=loadfileToVar(filename)
 	filename=filename.replace('.','.rn')
 	saveVarToASM(rootVar,filename)
 	os.system('nasm '+filename)
