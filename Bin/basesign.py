@@ -6,3 +6,8 @@ opDict={'+=':'add','-=':'sub','*=':'mul','/=':'div','&=':'and','|=':'or','^=':'x
 opList=['+','-','*','/','%','&','|','^','!']
 
 jmptypeDict={'0':'je','not':'jne','>':'jb','<':'ja','false':'jne','zero':'je'}
+
+curpath=''
+libpath='F:/SOFTS/MyCreate/rasm/Lib'
+
+curindent=-1

@@ -28,8 +28,9 @@ def organize(content):
 
 	conLen=len(content);
 	linelist=[]
-	lastindent=-1
-	theindent=-1
+	import basesign
+	lastindent=basesign.curindent
+	theindent=basesign.curindent
 	indentsign='\t'
 	indenttype=0
 	
@@ -62,7 +63,7 @@ def organize(content):
 			linelist.append(theline)
 		
 		lastindent=theindent
-
+	basesign.curindent=theindent
 	#testlinelist(linelist)
 	return linelist
 	
@@ -103,32 +104,36 @@ class functree():
 		self.parent=None
 		self.realValue=None
 		self.initSetList=None
+		includedFiles=None
 		self.selfinlinetime=0
 		self.inlineexittime=0
 		isCallable=False
 		updataRealname=False
 		isFixed=True
+		usedOnce=False
 		
 	name=''
 	realname=''
 	realContent=[]
 	realData=[]
+	SubList=[]
 	
 	selfinlinetime=0
 	inlineexittime=0
-	
-	parent=None
-	SubList=[]
 	indent=0
+	
 	isCallable=False
 	isFixed=True
 	updataRealname=False
+	usedOnce=False
 	
+	parent=None
 	realValue=None
-	
+	includedFiles=None
 	initSetList=None
 	
 	def checkoverSublist(self,varname):
+		#print('varname '+varname)
 		varnames=varname.split('.')
 		#print(varnames)
 		subVar=self
@@ -138,8 +143,12 @@ class functree():
 			subVar=None
 			for i in range(0,len(paVar.SubList)):
 				if(varname==paVar.SubList[i].name):
+					if(paVar.updataRealname==True and paVar.SubList[i].updataRealname==False):
+						paVar.SubList[i].realname='__'+paVar.SubList[i].name+paVar.realname
+					#print(paVar.name)
 					if(paVar.SubList[i].realname==('__'+varname+paVar.realname)):
 						subVar=paVar.SubList[i]
+						subVar.usedOnce=True
 						break
 		return subVar
 				
@@ -268,11 +277,12 @@ class functree():
 		rv=None
 		lv=self.findVarByName(lines[0])
 		if(self.isSum(lines[1])==True):
-			line='\t'+'mov '+lv.realValue+','+lines[1]
+			line='\t'+'mov '+lv.realValue.realname+','+lines[1]
 			self.addline(line)
 		else:
 			rv=self.findVarByName(lines[1])
-			line='\t'+'mov '+lv.realValue+','+rv.realValue
+			#print(rv.realname)
+			line='\t'+'mov '+lv.realValue.realname+','+rv.realValue.realname
 			self.addline(line)
 		pass
 		
@@ -284,8 +294,8 @@ class functree():
 		rv=None
 		lv=self.findVarByName(lines[0])
 		if(self.isRealData(theline)==True):
-			lv.realValue=lv.realname
-			line=lv.realValue+': '+theline.line.split(':')[1]
+			lv.realValue=lv
+			line=lv.realValue.realname+': '+theline.line.split(':')[1]
 			self.adddata(line)
 		else:
 			rv=self.findVarByName(lines[1])
@@ -337,8 +347,8 @@ class functree():
 				paraVar=self.findVarByName(tlines[0])
 				resline=self.isConst(tlines[1])
 				if(resline!=None):
-					paraVar.realValue=paraVar.realname
-					self.adddata(paraVar.realValue+': '+resline)
+					paraVar.realValue=paraVar
+					self.adddata(paraVar.realValue.realname+': '+resline)
 				else:
 					thisVar=self.findVarByName(tlines[1])
 					paraVar.realValue=thisVar.realValue
@@ -379,31 +389,74 @@ class functree():
 		if(cmdlinelen>=2 and cmdline[cmdlinelen-2:cmdlinelen]=='.*'):
 			endcmd=='.*'
 			cmdline=cmdline.rstrip('.*')
-		import os;
-		if(os.path.dirname(thisline)==''):
-			import basesign
-			fullname=basesign.curpath+'/'+thisline
-			if(os.path.exists(fullname)==False):
-				fullname=basesign.libpath+'/'+thisline
-		if(os.path.exists(fullname)==False):
+		
+		#is File existed
+		fullname=thisline
+		tresult=self.fileExistedInFullpath(fullname)
+		isFileExisted=tresult
+		namepart=tresult
+		if(isFileExisted==False):
 			print(fullname+" dosen't exists !")
 			return False
 		else:
-			import urasm
-			srcVar=urasm.loadfileToVar(fullname)
-			subVar=None
-			if(cmdline!=''):
-				subVar=srcVar.find(cmdline)
-			else:
-				subVar=srcVar
-				if(endcmd=='.*'):
-					self.extend(subVar)
+			try:
+				self.includedFiles.index(namepart)
+			except:
+				import urasm
+				fullname=namepart+'.asm'
+				srcVar=urasm.loadfileToVar(fullname)
+				subVar=None
+				if(self.includedFiles==None):
+					self.includedFiles=[]
+				self.includedFiles.append(namepart)
+				if(cmdline!=''):
+					subVar=srcVar.find(cmdline)
 				else:
-					self.SubList.append(subVar)
-					if(endcmd!=''):
-						subVar.name=endcmd
-						subVar.realname='__'+endcmd+self.realname
-						subVar.updataRealname=True
+					subVar=srcVar
+					if(endcmd=='.*'):
+						self.extend(subVar)
+						subVar.realname='__'+subVar.name+self.parent.realname
+					else:
+						self.addvarF(subVar)
+						subVar.realname='__'+subVar.name+self.realname
+						if(endcmd!=''):
+							subVar.name=endcmd
+							subVar.realname='__'+endcmd+self.realname
+					subVar.updataRealname=True
+	
+	def fileExistedInFullpath(self,fullname):
+		import os
+		import urasm
+		isFileExisted=False
+		name=urasm.getVarname(fullname)
+		namepart=None
+		if(fullname.find(':')==-1):
+			import basesign
+			namepart=basesign.curpath+'/'+name
+			isFileExisted=self.fileExisted(namepart)
+			if(isFileExisted==False):
+				namepart=basesign.libpath+'/'+name
+		else:
+			namepart=os.path.splitext(fullname)[0]
+		if(isFileExisted==False):
+			isFileExisted=self.fileExisted(namepart)
+		if(isFileExisted==False):
+			return isFileExisted
+		else:
+			return namepart
+			
+	def fileExisted(self,namepart):
+		fullname=namepart+'.asm'
+		import os
+		isFileExisted=os.path.exists(fullname)
+		if(isFileExisted==False):
+			fullname=namepart+'.var'
+			isFileExisted=os.path.exists(fullname)
+		return isFileExisted
+		
+	def addvarF(self,srcVar):
+		self.SubList.append(srcVar)
+		srcVar.parent=self
 		
 	def extend(self,srcVar):
 		self.SubList.extend(srcVar.SubList)
@@ -506,15 +559,15 @@ class functree():
 			paraVar=subVar.findVarByName(objline)
 			if(lineo=='=' or (lineo=='' and tline!='')):
 				if(resline!=None):
-					self.addline('\tmov '+paraVar.realValue+','+tlines[1])
+					self.addline('\tmov '+paraVar.realValue.realname+','+tlines[1])
 				else:
 					thisVar=self.findVarByName(tlines[1])
 					if(paraVar.realValue!=thisVar.realValue):
-						self.addline('\tmov '+paraVar.realValue+','+thisVar.realValue)
+						self.addline('\tmov '+paraVar.realValue.realname+','+thisVar.realValue.realname)
 			elif(lineo==':'):
 				if(resline!=None):
-					paraVar.realValue=paraVar.realname
-					subVar.adddata(paraVar.realValue+': '+resline)
+					paraVar.realValue=paraVar
+					subVar.adddata(paraVar.realValue.realname+': '+resline)
 				else:
 					thisVar=self.findVarByName(tlines[1])
 					paraVar.realValue=thisVar.realValue
@@ -530,11 +583,11 @@ class functree():
 					paraVar=subVar.findVarByName(objline)
 					resline=self.isConst(srcline)
 					if(resline!=None):
-						self.addline('\tmov '+paraVar.realValue+','+srcline)
+						self.addline('\tmov '+paraVar.realValue.realname+','+srcline)
 					else:
 						thisVar=self.findVarByName(srcline)
 						if(paraVar.realValue!=thisVar.realValue):
-							self.addline('\tmov '+paraVar.realValue+','+thisVar.realValue)
+							self.addline('\tmov '+paraVar.realValue.realname+','+thisVar.realValue.realname)
 				pass
 		return subVar
 		
@@ -599,10 +652,10 @@ class functree():
 		if(lines[1]!=''):
 			if(self.isSum(lines[1])==False):
 				subVar=self.findVarByName(lines[1])
-				lines[1]=','+subVar.realValue
+				lines[1]=','+subVar.realValue.realname
 		objVar=self.findVarByName(lines[0])
 		
-		self.addline('\t'+realop+' '+objVar.realValue+lines[1])
+		self.addline('\t'+realop+' '+objVar.realValue.realname+lines[1])
 		
 	def addvarT(self,name,realValue=None):
 		newvar=functree()
@@ -718,15 +771,23 @@ class functree():
 	def adddata(self,realline):
 		self.realData.append(realline)
 		
+	def updataRealnameF(self):
+		if(self.parent!=None and self.parent.updataRealname==True and self.updataRealname==False):
+			self.updataRealname=True
+			self.realname='__'+self.name+self.parent.realname
+			
+		for subVar in self.SubList:
+			subVar.updataRealnameF()
+			
+			
 	def getWholeContent(self):
 		tempContent=[]
 		tempData=[]
 		#self.realname='__'+self.name
 		#print(self.updataRealname)
-		#if(self.parent.updataRealname==True and self.updataRealname==False):
-		#	self.updataRealname=True
-		#	self.realname='__'+self.name+self.parent.realname
-		#	self.realValue=self.realname
+		if(self.parent!=None and self.parent.updataRealname==True and self.updataRealname==False):
+			self.updataRealname=True
+			self.realname='__'+self.name+self.parent.realname
 		#realValue is not updated as well
 		if(self.realContent!=[]):
 			tempContent.append(self.realname+':')
@@ -739,12 +800,13 @@ class functree():
 		#print(len(self.SubList))
 		#print(self)
 		#input()
-		for i in range(0,len(self.SubList)):
-			subContent=self.SubList[i].getWholeContent()
-			#print(subContent)
-			#subContent=self.SubList[i].realContent
-			tempContent.extend(subContent[0])
-			tempData.extend(subContent[1])
+		for subVar in self.SubList:
+			if(subVar.usedOnce==True):
+				subContent=subVar.getWholeContent()
+				#print(subContent)
+				#subContent=self.SubList[i].realContent
+				tempContent.extend(subContent[0])
+				tempData.extend(subContent[1])
 		
 		if(self.updataRealname==True):
 			self.updataRealname=False
