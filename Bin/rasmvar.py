@@ -245,8 +245,13 @@ class functree():
 			linetype=self.copyI
 		elif(thisline[0]=='#' and self.findSign(thisline,'<')==-1):
 			linetype=self.copyF
+		elif(thisline=='jmpback'):
+			linetype=self.jmpback
 		elif(thisline[0]=='~' or thisline.find('goto ')==0 or thisline.find('jump ')==0):
-			linetype=self.jmpI
+			linetype=self.jmpM
+		#	linetype=self.jmpI
+		elif((thisline[0]=='*' and thisline[0:2]!='**') or thisline.find('mark ')==0):
+			linetype=self.markM
 		elif((self.findSign(thisline,'<')!=-1 and thisline[theline.strlen-1]=='>') or (thisline[0:5]=='call ')):
 			linetype=self.callI
 		elif(self.isSumOp(thisline)!=False):
@@ -334,8 +339,30 @@ class functree():
 		
 	def copyT(self,theline):
 		#print(theline.line)
-		self.addline('\t'+theline.line)
-		pass;
+		lines=theline.line.split('\t')
+		if(len(lines)==1):
+			lines=theline.line.split(' ')
+		#print(lines)
+		cmdhead=lines[0]
+		cmdbody=lines[1]
+		bodys=cmdbody.split(';')
+		if(len(bodys)==2):
+			explains=bodys[1]
+		else:
+			explains=''
+		cmdbody=bodys[0]
+		bodys=cmdbody.split(',')
+		i=0
+		for body in bodys:
+			if(self.isSum(body)==False):
+				body=self.findVarByName(body).realValue.realname
+				bodys[i]=body
+			i=i+1
+		cmdbody=','.join(bodys)
+		cmdline=cmdhead+' '+cmdbody+';'+explains
+		#self.addline('\t'+theline.line)
+		self.addline('\t'+cmdline)
+		pass
 	
 	def defI(self,content):
 		theline=content.thisline()
@@ -563,12 +590,47 @@ class functree():
 		self.SubList.extend(srcVar.SubList)
 		self.realData.extend(srcVar.realData)
 		
+	def jmpback(self,theline):
+		self.addline('jmp '+self.realname)
+		
+	def markM(self,theline):
+		thisline=theline.line[5:theline.strlen]
+		thisline=thisline.lstrip('*')
+		thevar=self.findVarByName(thisline)
+		self.addline('\t'+thevar.realname+':')
+		
+	def jmpM(self,theline):
+		thisline=theline.line
+		if(thisline.find('~')==0):
+			thisline=thisline.lstrip('~')
+		elif(thisline.find('jump ')==0):
+			thisline=thisline.lstrip('jump ')
+		elif(thisline[0:5]=='goto'):
+			thisline=thisline.lstrip('goto ')
+			
+		lines=thisline.split(' if')
+		thisline=lines[0]
+		subVar=self.findVarByName(thisline)
+		#print(type(subVar))
+		if(len(lines)==2):
+			jmptype=lines[1]
+			jmptype=jmptype.lstrip(' ')
+			import basesign
+			jmptypeDict=basesign.jmptypeDict
+			realjmp=jmptypeDict[jmptype]
+			self.addline('\t'+realjmp+' '+subVar.realname)
+		else:
+			self.addline('\tjmp '+subVar.realname)
+		if(subVar.fixedOnce==False):
+			subVar.fixedOnce=True
+		pass
+		
 	def jmpI(self,theline):
 		thisline=theline.line
 		if(thisline.find('~')==0):
 			thisline=thisline.lstrip('~')
 		elif(thisline.find('jump ')==0):
-			thisline=thisline.lstrip('jmp ')
+			thisline=thisline.lstrip('jump ')
 		elif(thisline[0:5]=='goto'):
 			thisline=thisline.lstrip('goto ')
 			
@@ -794,7 +856,10 @@ class functree():
 		import basesign
 		newvar.realname=basesign.divsign+newvar.name+self.realname
 		newvar.indent=self.indent+1
-		newvar.realValue=realValue
+		if(realValue==None):
+			newvar.realValue=newvar
+		else:
+			newvar.realValue=realValue
 		self.SubList.append(newvar)
 		return newvar
 	

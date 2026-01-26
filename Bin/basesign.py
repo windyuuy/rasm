@@ -7,8 +7,9 @@ opList=['+','-','*','/','%','&','|','^','!']
 
 jmptypeDict={'0':'je','not':'jne','>':'jb','<':'ja','false':'jne','zero':'je'}
 
+import rasmpath
 curpath=''
-rootpath='F:/SOFTS/MyCreate/rasm'
+rootpath=rasmpath.rootpath
 libpath=rootpath+'/Lib'
 binpath=rootpath+'/Bin'
 
@@ -22,3 +23,6 @@ VarHistoryrecordPath=CachesPath+'/varHistory'
 
 loadedmodule=[]
 loadedvar=[]
+
+divsign='_'
+asmextname='.s'

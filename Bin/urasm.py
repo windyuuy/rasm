@@ -1,5 +1,4 @@
 
-		
 def getVarname(filename):
 	import os
 	varname=os.path.basename(filename)
@@ -22,9 +21,9 @@ def saveVarToASM(thevar,fullname):
 
 def initVar(theVar,name):
 	theVar.name=name
-	theVar.realname='__'+theVar.name
-	
 	import basesign
+	theVar.realname=basesign.divsign+theVar.name
+	
 	basesigns=basesign.basesign
 	import rasmvar
 	for sign in basesigns:
@@ -44,8 +43,8 @@ def loadfileToVar(filename):
 	if(os.path.exists(varfilename)):
 		af=open(varfilename,'rb')
 		afmodifyTime=af.readline()
+		import pickle
 		if(os.path.exists(filename)==False):
-			import pickle
 			rootVar=pickle.load(af)
 		else:
 			fileinfo=os.stat(filename)
@@ -54,7 +53,6 @@ def loadfileToVar(filename):
 			#print(modifyTime)
 			#print(modifyTime==afmodifyTime.decode('utf-8'))
 			if(afmodifyTime.decode('utf-8')==(modifyTime+'\n')):
-				import pickle
 				rootVar=pickle.load(af)
 		af.close()
 	if(rootVar==None and os.path.exists(filename)):
@@ -73,6 +71,7 @@ def loadfileToVar(filename):
 		rootVar=rasmvar.functree()
 		initVar(rootVar,filebasename)
 		rootVar.executeContent(linelist)
+		rootVar.fixedOnce=True
 		
 		if(basesign.toCreateVar):
 			saveVar(rootVar,filename)
@@ -108,6 +107,7 @@ def saveVar(theVar,filename):
 	
 def prescan(filename):
 	import os
+	
 	import basesign
 	if(os.path.isdir(basesign.CachesPath)==False):
 		os.mkdir(basesign.CachesPath)
@@ -118,7 +118,8 @@ def prescan(filename):
 	cwd=os.getcwd()
 	rootVar=loadfileToVar(filename)
 	#saveVar(rootVar,filename)
-	filename=filename.replace('.','.rn')
+	#filename=filename.replace('.','.rn')
+	filename=os.path.splitext(filename)[0]+basesign.asmextname
 	if(basesign.toCreateAsm==True):
 		saveVarToASM(rootVar,filename)
 	if(os.path.exists(filename)):
@@ -146,7 +147,7 @@ def cleanVarFiles():
 	import os
 	for filename in filelists:
 		try:
-			print(filename)
+			#print(filename)
 			if(os.path.exists(filename+'.var')):
 				os.remove(filename+'.var')
 			else:
