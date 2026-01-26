@@ -74,7 +74,21 @@ def loadfileToVar(filename):
 		initVar(rootVar,filebasename)
 		rootVar.executeContent(linelist)
 		
-		saveVar(rootVar,filename)
+		if(basesign.toCreateVar):
+			saveVar(rootVar,filename)
+			if(basesign.recordVarHistory):
+				#print(basesign.curpath+'/'+rootVar.name)
+				rf=open(basesign.VarHistoryrecordPath,'a+')
+				filelist=rf.read()
+				filelists=filelist.split('\n')
+				nametorecord=basesign.curpath+'/'+rootVar.name
+				try:
+					filelists.index(nametorecord)
+				except:
+					filelists.append(nametorecord)
+					filelist=''.join(filelists)
+					rf.write(filelist+'\n')
+				rf.close()
 		
 	elif(rootVar==None):
 		print('rasm : there is no such source file '+filename)
@@ -94,11 +108,19 @@ def saveVar(theVar,filename):
 	
 def prescan(filename):
 	import os
+	import basesign
+	if(os.path.isdir(basesign.CachesPath)==False):
+		os.mkdir(basesign.CachesPath)
+	if(os.path.exists(filename)==False):
+		rf=open(basesign.VarHistoryrecordPath,'w')
+		rf.close()
+	
 	cwd=os.getcwd()
 	rootVar=loadfileToVar(filename)
 	#saveVar(rootVar,filename)
 	filename=filename.replace('.','.rn')
-	saveVarToASM(rootVar,filename)
+	if(basesign.toCreateAsm==True):
+		saveVarToASM(rootVar,filename)
 	if(os.path.exists(filename)):
 		os.system('nasm '+filename)
 	
@@ -115,12 +137,41 @@ def excuteContent(filename,content):
 	initVar(rootVar,filebasename)
 	rootVar.executeContent(rasmvar.organize(content))
 	
+def cleanVarFiles():
+	import basesign
+	rf=open(basesign.VarHistoryrecordPath,'r')
+	filelist=rf.read()
+	filelists=filelist.split('\n')
+	unremovedlist=[]
+	import os
+	for filename in filelists:
+		try:
+			print(filename)
+			if(os.path.exists(filename+'.var')):
+				os.remove(filename+'.var')
+			else:
+				unremovedlist.append(filename)
+		except:
+			unremovedlist.append(filename)
+			print('remove '+filename+' failed ')
+			pass
+	rf.close()
+	#filelist=''.join(unremovedlist)
+	#rf=open(basesign.VarHistoryrecordPath,'w')
+	#rf.write(filelist)
+	#rf.close()
+	rf=open(basesign.VarHistoryrecordPath,'w')
+	rf.close()
+	pass
+	
+def cleanVarhis():
+	import basesign
+	rf=open(basesign.VarHistoryrecordPath,'w')
+	rf.close()
+	pass
+	
 #processfixeddata
 	
 #def processlinebyline
 	
 #def copyinlinebody
-	
-if(__name__=="__main__"):
-	prescan("F:/SOFTS/MyCreate/rasm/sdd.asm")
-	

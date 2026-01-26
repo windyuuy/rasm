@@ -6,7 +6,7 @@ def readfile(filename):
 	pass;
 		
 class linestruct():
-	line=''
+	line=None
 	indent=0
 	strlen=0
 	
@@ -20,7 +20,7 @@ def testlinelist(linelist):
 		print(linelist[i].line,linelist[i].indent)
 
 def organize(content):
-	content=content.lstrip('\n');
+	#content=content.lstrip('\n');
 	#content=content.lstrip('\r');
 	#print(content)
 	content=content.split('\n');
@@ -37,6 +37,9 @@ def organize(content):
 	for i in range(0,conLen):
 		thisline=content[i].lstrip(indentsign)
 		if(thisline==''):
+			theline=linestruct()
+			theline.line=''
+			linelist.append(theline)
 			continue
 		theindent=len(content[i])-len(thisline)
 		theline=linestruct()
@@ -58,7 +61,7 @@ def organize(content):
 		
 		indentdiff=abs(indentdiff)
 		j=1
-		for j in range(j,indentdiff):
+		for j in range(1,indentdiff):
 			theline=linestruct()
 			linelist.append(theline)
 		
@@ -131,6 +134,8 @@ class functree():
 	realValue=None
 	includedFiles=None
 	initSetList=None
+	
+	i=0
 	
 	def checkoverSublist(self,varname):
 		#print('varname '+varname)
@@ -214,10 +219,12 @@ class functree():
 		thisline=theline.line.strip(' ');
 		thisline=theline.line.rstrip('\t');
 		#print(theline.line,theline.strlen,self.indent)
-		if(thisline==''):
+		if(thisline==None):
+			pass
+		elif(thisline==''):
 			linetype=self.noneI
 		elif(theline.indent>self.indent):
-			print('something wrong , indent unexpected !');
+			print('line '+str(self.i)+':\tsomething wrong , indent unexpected !');
 		elif(theline.indent<self.indent):
 			linetype=self.exitI
 			#if > wrong
@@ -249,7 +256,6 @@ class functree():
 			
 		return linetype
 		
-	i=0
 	def executeline(self,content):
 		theline=content.nextLine()
 		#print(theline.line,self.i)
@@ -281,6 +287,10 @@ class functree():
 			self.addline(line)
 		else:
 			rv=self.findVarByName(lines[1])
+			if(rv.realValue==None):
+				print('line '+str(self.i)+':\t'+lines[1]+' is not defined in '+theline.line)
+				print('\tmaybe you should\'ve used ":" instead of "="')
+				return 
 			#print(rv.realname)
 			line='\t'+'mov '+lv.realValue.realname+','+rv.realValue.realname
 			self.addline(line)
@@ -300,7 +310,7 @@ class functree():
 		else:
 			rv=self.findVarByName(lines[1])
 			if(rv.realValue==None):
-				print(rv.name+" 's realValue == None")
+				print('line '+str(self.i)+':\t'+rv.name+" 's realValue == None")
 			lv.realValue=rv.realValue
 		pass
 		
@@ -396,7 +406,7 @@ class functree():
 		isFileExisted=tresult
 		namepart=tresult
 		if(isFileExisted==False):
-			print(fullname+" dosen't exists !")
+			print('line '+str(self.i)+':\t'+fullname+" dosen't exists !")
 			return False
 		else:
 			try:
@@ -424,6 +434,10 @@ class functree():
 							subVar.realname='__'+endcmd+self.realname
 					subVar.updataRealname=True
 	
+	def tipE(self,tipline):
+		print('line '+str(self.i)+':\t'+tipline)
+		pass
+		
 	def fileExistedInFullpath(self,fullname):
 		import os
 		import urasm
@@ -572,7 +586,7 @@ class functree():
 					thisVar=self.findVarByName(tlines[1])
 					paraVar.realValue=thisVar.realValue
 			else:
-				print('impossible')
+				print('line '+str(self.i)+':\timpossible')
 				pass
 		if(index<listlen):
 			initlist=subVar.initSetList
@@ -637,7 +651,7 @@ class functree():
 			if(j!=-1):
 				break
 		if(j==-1):
-			print('sumI wrong')
+			print('line '+str(self.i)+':\tsumI wrong')
 		theop=i
 		if(thisline[j+1]=='='):
 			theop=theop+'='
@@ -732,7 +746,7 @@ class functree():
 					try:
 						parts2[1]=typetrans[parts2[1]]
 					except:
-						print('type '+parts2[1]+" dosen't exist")
+						print('line '+str(self.i)+':\ttype '+parts2[1]+" dosen't exist")
 						pass
 				except:
 					return False

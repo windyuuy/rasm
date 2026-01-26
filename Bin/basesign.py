@@ -8,6 +8,14 @@ opList=['+','-','*','/','%','&','|','^','!']
 jmptypeDict={'0':'je','not':'jne','>':'jb','<':'ja','false':'jne','zero':'je'}
 
 curpath=''
-libpath='F:/SOFTS/MyCreate/rasm/Lib'
+rootpath='F:/SOFTS/MyCreate/rasm'
+libpath=rootpath+'/Lib'
+binpath=rootpath+'/Bin'
 
 curindent=-1
+
+toCreateVar=False
+toCreateAsm=True
+recordVarHistory=True
+CachesPath=rootpath+'/Caches'
+VarHistoryrecordPath=CachesPath+'/varHistory'
