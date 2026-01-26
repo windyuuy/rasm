@@ -19,3 +19,6 @@ toCreateAsm=True
 recordVarHistory=True
 CachesPath=rootpath+'/Caches'
 VarHistoryrecordPath=CachesPath+'/varHistory'
+
+loadedmodule=[]
+loadedvar=[]

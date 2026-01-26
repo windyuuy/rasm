@@ -146,15 +146,15 @@ class functree():
 		for varname in varnames:
 			paVar=subVar
 			subVar=None
-			for i in range(0,len(paVar.SubList)):
-				if(varname==paVar.SubList[i].name):
-					if(paVar.updataRealname==True and paVar.SubList[i].updataRealname==False):
-						paVar.SubList[i].realname='__'+paVar.SubList[i].name+paVar.realname
+			for SubList in paVar.SubList:
+				if(varname==SubList.name):
+					if(SubList.parent.updataRealname==True and SubList.updataRealname==False):
+						SubList.realname='__'+SubList.name+paVar.realname
 					#print(paVar.name)
-					if(paVar.SubList[i].realname==('__'+varname+paVar.realname)):
-						subVar=paVar.SubList[i]
-						subVar.usedOnce=True
-						break
+					#if(paVar.SubList[i].realname==('__'+varname+paVar.realname)):
+					subVar=SubList
+					subVar.usedOnce=True
+					break
 		return subVar
 				
 	def checkoverDirectlist(self,varname):
@@ -215,13 +215,17 @@ class functree():
 		pass
 		
 	def checklinetype(self,theline):
-		linetype=''
-		thisline=theline.line.strip(' ');
-		thisline=theline.line.rstrip('\t');
-		#print(theline.line,theline.strlen,self.indent)
+		thisline=theline.line
 		if(thisline==None):
+			return None
 			pass
-		elif(thisline==''):
+		else:
+			linetype=''
+			thisline=thisline.strip(' ');
+			thisline=theline.line.rstrip('\t');
+			#print(theline.line,theline.strlen,self.indent)
+		
+		if(thisline==''):
 			linetype=self.noneI
 		elif(theline.indent>self.indent):
 			print('line '+str(self.i)+':\tsomething wrong , indent unexpected !');
@@ -260,17 +264,20 @@ class functree():
 		theline=content.nextLine()
 		#print(theline.line,self.i)
 		#print(self.realContent)
-		self.i=self.i+1
 		linetype=self.checklinetype(theline)
-		if(linetype==self.defI):
-			linetype(content)
-		elif(linetype==self.exitI):
-			linetype(content)
-			return False
-			pass
+		if(linetype!=None):
+			self.i=self.i+1
+			if(linetype==self.defI):
+				linetype(content)
+			elif(linetype==self.exitI):
+				linetype(content)
+				return False
+				pass
+			else:
+				linetype(theline)
+			return True
 		else:
-			linetype(theline)
-		return True
+			pass
 		pass
 	
 	def inlineExecute(self,theline):
@@ -290,10 +297,13 @@ class functree():
 			if(rv.realValue==None):
 				print('line '+str(self.i)+':\t'+lines[1]+' is not defined in '+theline.line)
 				print('\tmaybe you should\'ve used ":" instead of "="')
-				return 
-			#print(rv.realname)
-			line='\t'+'mov '+lv.realValue.realname+','+rv.realValue.realname
-			self.addline(line)
+				#return 
+			elif(lv.realValue.realname==rv.realValue.realname):
+				pass
+			else:
+				#print(rv.realname)
+				line='\t'+'mov '+lv.realValue.realname+','+rv.realValue.realname
+				self.addline(line)
 		pass
 		
 	def defV(self,theline):
@@ -321,6 +331,7 @@ class functree():
 	
 	def defI(self,content):
 		theline=content.thisline()
+		#print(type(theline.line))
 		newvar=self.addvarT(theline.line[0:theline.strlen-1])
 		newvar.executexContent(content)
 		pass
@@ -412,13 +423,24 @@ class functree():
 			try:
 				self.includedFiles.index(namepart)
 			except:
-				import urasm
-				fullname=namepart+'.asm'
-				srcVar=urasm.loadfileToVar(fullname)
-				subVar=None
+				isLoadedModule=False
+				srcVar=self.indexfromLoadedModule(namepart)
+				if(srcVar==None):
+					import urasm
+					fullname=namepart+'.asm'
+					srcVar=urasm.loadfileToVar(fullname)
+					
+					import basesign
+					basesign.loadedmodule.append(namepart)
+					basesign.loadedvar.append(srcVar)
+				else:
+					#print('is Loaded')
+					isLoadedModule=True
+					
 				if(self.includedFiles==None):
 					self.includedFiles=[]
 				self.includedFiles.append(namepart)
+				subVar=None
 				if(cmdline!=''):
 					subVar=srcVar.find(cmdline)
 				else:
@@ -432,20 +454,54 @@ class functree():
 						if(endcmd!=''):
 							subVar.name=endcmd
 							subVar.realname='__'+endcmd+self.realname
-					subVar.updataRealname=True
+					if(isLoadedModule==False):
+						subVar.updataRealname=True
 	
+	def indexfromLoadedModule(self,fullname):
+		import basesign
+		loadedmodules=basesign.loadedmodule
+		
+		ismoduleExisted=None
+		namepart=None
+		if(fullname.find(':')==-1):
+			import basesign
+			import urasm
+			name=urasm.getVarname(fullname)
+			namepart=basesign.curpath+'/'+name
+			ismoduleExisted=self.moduleExisted(namepart)
+			if(ismoduleExisted==None):
+				namepart=basesign.libpath+'/'+name
+		else:
+			import os
+			namepart=os.path.splitext(fullname)[0]
+		if(ismoduleExisted==None):
+			ismoduleExisted=self.moduleExisted(namepart)
+		return ismoduleExisted
+		
+	def moduleExisted(self,namepart):
+		import os
+		import basesign
+		loadedmodules=basesign.loadedmodule
+		loadedvars=basesign.loadedvar
+		try:
+			index=loadedmodules.index(namepart)
+			return loadedvars[index]
+		except:
+			return None
+		
 	def tipE(self,tipline):
 		print('line '+str(self.i)+':\t'+tipline)
 		pass
 		
 	def fileExistedInFullpath(self,fullname):
 		import os
-		import urasm
 		isFileExisted=False
-		name=urasm.getVarname(fullname)
+		name=None
 		namepart=None
 		if(fullname.find(':')==-1):
+			import urasm
 			import basesign
+			name=urasm.getVarname(fullname)
 			namepart=basesign.curpath+'/'+name
 			isFileExisted=self.fileExisted(namepart)
 			if(isFileExisted==False):
