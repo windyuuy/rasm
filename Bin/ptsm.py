@@ -126,10 +126,19 @@ class functree():
 	initSetList=None
 	
 	def checkoverSublist(self,varname):
-		for i in range(0,len(self.SubList)):
-			if(varname==self.SubList[i].name):
-				return self.SubList[i]
-		return None
+		varnames=varname.split('.')
+		print(varnames)
+		subVar=self
+		paVar=self
+		for varname in varnames:
+			paVar=subVar
+			subVar=None
+			for i in range(0,len(paVar.SubList)):
+				if(varname==paVar.SubList[i].name):
+					if(paVar.SubList[i].realname==('__'+varname+paVar.realname)):
+						subVar=paVar.SubList[i]
+						break
+		return subVar
 				
 	def checkoverDirectlist(self,varname):
 		SubResult=self.checkoverSublist(varname)
@@ -177,24 +186,28 @@ class functree():
 		linetype=''
 		thisline=theline.line.strip(' ');
 		thisline=theline.line.rstrip('\t');
-		#print(theline.line,theline.strlen)
-		if(theline.indent>self.indent):
+		#print(theline.line,theline.strlen,self.indent)
+		if(thisline==''):
+			linetype=self.noneI
+		elif(theline.indent>self.indent):
 			print('something wrong , indent unexpected !');
 		elif(theline.indent<self.indent):
 			linetype=self.exitI
 			#if > wrong
+		elif(thisline[0]=='<' and thisline[theline.strlen-1]=='>'):
+			linetype=self.initI
+		elif(thisline[0]=='#'):
+			linetype=self.copyI
+		elif(thisline[0]=='~'):
+			linetype=self.jmpI
+		elif(thisline.find('<')!=-1 and thisline[theline.strlen-1]=='>'):
+			linetype=self.callI
 		elif(thisline.find('=')!=-1 and thisline.find('==')==-1):
 			linetype=self.setI
 		elif(thisline[theline.strlen-1]==':'):
 			linetype=self.defI
-		elif(thisline[0]=='<' and thisline[theline.strlen-1]=='>'):
-			linetype=self.initI
-		elif(thisline[0]=='#' and thisline[theline.strlen-1]=='>'):
-			linetype=self.copyI
-		elif(thisline[0]=='~' and thisline[theline.strlen-1]=='>'):
-			linetype=self.jmpI
-		elif(thisline.find('<')!=-1 and thisline[theline.strlen-1]=='>'):
-			linetype=self.callI
+		elif(thisline.find(':')!=-1):
+			linetype=self.defV
 		#elif is setting real data
 		elif(theline=='\n'):
 			linetype=self.noneI
@@ -225,28 +238,36 @@ class functree():
 		pass
 		
 	def setI(self,theline):
-		print(theline.line,self.name)
+		#print(theline.line,self.name)
 		lines=theline.line.split('=')
 		lv=None
 		rv=None
 		lv=self.findVarByName(lines[0])
 		if(self.isRealData(theline)==True):
-			if(lv.realValue!=None):
-				line='\t'+'mov '+lv.realValue+','+lines[1]
-				self.addline(line)
-			else:
-				lv.realValue=lv.name
-				line=lv.realValue+': '+theline.line
-				self.adddata(line)
+			line='\t'+'mov '+lv.realValue+','+lines[1]
+			self.addline(line)
+		else:
+			rv=self.findVarByName(lines[1])
+			line='\t'+'mov '+lv.realValue+','+rv.realValue
+			self.addline(line)
+		pass
+		
+	def defV(self,theline):
+		#print(theline.line,self.name)
+		theline.line=theline.line.rstrip(' ')
+		lines=theline.line.split(':')
+		lv=None
+		rv=None
+		lv=self.findVarByName(lines[0])
+		if(self.isRealData(theline)==True):
+			lv.realValue=lv.realname
+			line=lv.realValue+': '+theline.line.split(':')[1]
+			self.adddata(line)
 		else:
 			rv=self.findVarByName(lines[1])
 			if(rv.realValue==None):
 				print(rv.name+" 's realValue == None")
-			if(lv.realValue==None):
-				lv.realValue=rv.realValue
-			else:
-				line='\t'+'mov '+lv.realValue+','+rv.realValue
-				self.addline(line)
+			lv.realValue=rv.realValue
 		pass
 		
 	def copyT(self,theline):
@@ -260,10 +281,159 @@ class functree():
 		newvar.executexContent(content)
 		pass
 		
+	def initI(self,theline):
+		thisline=theline.line[1:theline.strlen-1]
+		lines=thisline.split(',')
+		linex=[]
+		liney=[]
+		lineo=[]
+		for thisline in lines:
+			opsign=None
+			tlines=thisline.split(':')
+			if(len(tlines)==2):
+				opsign=':'
+			else:
+				tlines=thisline.split('=')
+				if(len(tlines)==2):
+					opsign='='
+				else:
+					opsign=''
+			lineo.append(opsign)
+			linex.append(tlines[0])
+			if(len(tlines)==2):
+				liney.append(tlines[1])
+			if(opsign==':'):
+				paraVar=self.findVarByName(tlines[0])
+				resline=self.isConst(tlines[1])
+				if(resline!=None):
+					paraVar.realValue=paraVar.realname
+					self.adddata(paraVar.realValue+': '+resline)
+				else:
+					thisVar=self.findVarByName(tlines[1])
+					paraVar.realValue=thisVar.realValue
+			else:
+				self.findVarByName(tlines[0])
+		self.initSetList=[linex,lineo,liney]
+		#print(self.initSetList)
+		pass
+	
+	def copyI(self,theline):
+		thisline=theline.line.lstrip('#')
+		subVar=self.refT(thisline)
+		self.extendContent(subVar.realContent)
+		pass
+		
+	def jmpI(self,theline):
+		thisline=theline.line.lstrip('~')
+		subVar=self.refT(thisline)
+		self.addline('\tjmp '+subVar.realname)
+		pass
+		
+	def callI(self,theline):
+		subVar=self.refT(theline.line)
+		self.addline('\tcall '+subVar.realname)
+		if(subVar.isCallable==False):
+			subVar.isCallable=True
+		pass
+		
+	def refT(self,theline):
+		thisline=theline.rstrip('>')
+		thisline=theline.rstrip('>')
+		lines=thisline.split('<')
+		subVar=self.findVarByName(lines[0])
+		lines.remove(lines[0])
+		lines=lines[0].split(',')
+		print(lines)
+		linex=None
+		liney=None
+		lineo=None
+		index=0
+		if(subVar.initSetList==None or subVar.initSetList[0]==['']):
+			listlen=0
+			if(lines==['']):
+				return subVar
+		else:
+			listlen=len(subVar.initSetList[0])
+		#print(subVar.name)
+		#print(subVar.initSetList)
+		#print(listlen)
+		for thisline in lines:
+			tlines=thisline.split('=')
+			if(len(tlines)==1):
+				tlines=thisline.split(':')
+				if(len(tlines)==2):
+					lineo=':'
+				else:
+					lineo=''
+					tlines.append('')
+			else:
+				lineo='='
+			tline=tlines[0]
+			#print(tlines,index,listlen)
+			objline=None
+			if(index<listlen and tline!='' and tline[0]=='.'):
+				#print('11111111111111')
+				try:
+					index=subVar.initSetList[0].index(tline.lstrip('.'),index)
+					objline=tline.lstrip('.')
+					index=index+1
+				except:
+					index=listlen
+					pass
+			else:
+				if(tline!='' and tline[0]=='.'):
+					#print('22222222222222')
+					objline=tline.lstrip('.')
+				elif(lineo=='' and tline!=''):
+					tlines[1]=tline
+					objline=subVar.initSetList[0][index]
+				elif(lineo=='' and tline==''):
+					objline=subVar.initSetList[0][index]
+					tline='.'+objline
+				if(tlines[1]==''):
+					tlines[1]=subVar.initSetList[2][index]
+				index=index+1
+				#print('index',index)
+			#print(tlines)
+			#print(lineo)
+			#print(objline)
+			paraVar=subVar.findVarByName(objline)
+			resline=self.isConst(tlines[1])
+			if(lineo=='=' or (lineo=='' and tline!='')):
+				if(resline!=None):
+					self.addline('\tmov '+paraVar.realValue+','+tlines[1])
+				else:
+					thisVar=self.findVarByName(tlines[1])
+					self.addline('\tmov '+paraVar.realValue+','+thisVar.realValue)
+			elif(lineo==':'):
+				if(resline!=None):
+					paraVar.realValue=paraVar.realname
+					subVar.adddata(paraVar.realValue+': '+resline)
+				else:
+					thisVar=self.findVarByName(tlines[1])
+					paraVar.realValue=thisVar.realValue
+			else:
+				print('impossible')
+				pass
+		return subVar
+		
+	def isConst(self,theline):
+		if(theline[0]=="'" or theline[0]=='"'):
+			return ': db '+theline
+		elif(theline[0]<='9' and theline[0]>='0'):
+			lines=theline.split('.')
+			lines.append('')
+			typetrans={'':'','char':'db','wc':'dw','int':'dd'}
+			line=': '+typetrans[lines[1]]+' '+lines[0]
+			return line
+		else:
+			return None
+		
 	def addvarT(self,name,realValue=None):
 		newvar=functree()
-		newvar.name=name
 		newvar.parent=self
+		newvar.name=name
+		newvar.realname='__'+newvar.name+self.realname
 		newvar.indent=self.indent+1
 		newvar.realValue=realValue
 		self.SubList.append(newvar)
@@ -318,11 +488,12 @@ class functree():
 	
 	def isRealData(self,theline):
 		thisline=theline.line
-		setpos=thisline.find('=')
+		setpos=thisline.find(':')
 		sign=thisline[setpos+1]
 		if(setpos!=-1):
 			if(sign=="'" or sign=='"'):
-				parts=thisline.split('=')
+				#print(thisline)
+				parts=thisline.split(':')
 				theline.line=parts[0]+': db '+parts[1]
 				return True
 			elif(sign<='9' and sign>='0'):
@@ -349,11 +520,25 @@ class functree():
 				if(self.isRealWord(part2)==True
 				'''
 				return False
+		elif(setpos==-1):
+			setpos=thisline.find('=')
+			sign=thisline[setpos]
+			if(sign<='9' and sign>='0'):
+				return True
+			else:
+				return False
+		else:
+			return False
+			pass
+			
 		return False
 		pass;
 		
 	def addline(self,realline):
 		self.realContent.append(realline)
+		
+	def extendContent(self,content):
+		self.realContent.extend(content)
 		
 	def adddata(self,realline):
 		self.realData.append(realline)
@@ -361,12 +546,12 @@ class functree():
 	def getWholeContent(self):
 		tempContent=[]
 		tempData=[]
-		self.realname='__'+self.name
-		if(self.parent!=None):
-			self.realname=self.realname+self.parent.realname
+		#self.realname='__'+self.name
+		#if(self.parent!=None):
+		#	self.realname=self.realname+self.parent.realname
 			
 		if(self.realContent!=[]):
-			tempContent.append(self.realname+'____:')
+			tempContent.append(self.realname+':')
 		tempContent.extend(self.realContent)
 		tempData.extend(self.realData)
 		if(self.isCallable):
@@ -415,6 +600,7 @@ def prescan(filename):
 
 	rootVar=functree()
 	rootVar.name=filebasename
+	rootVar.realname='__'+rootVar.name
 	
 	import basesign
 	basesigns=basesign.basesign
