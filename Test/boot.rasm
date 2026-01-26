@@ -1,0 +1,25 @@
+org	07c00h
+ax=cs
+ds=ax
+es=ax
+#typetext as klk
+hello:"hello"
+klk.setDisplayMode<.mode=klk.mode_40x25_16>
+klk.Teletype<hello,5>
+klk.readCursorInfo<>
+recheck:
+	klk.checkKeyboardInput<>
+	~recheck if 0
+	cmp al,70
+	~recheck if 0
+	klk.readKey<>
+	klk.showKey<.times=1>
+	klk.putCursorForward<>
+	~recheck
+
+recheck<>
+
+KEY_ENTER:13
+key_buff:al
+
+jmp $
